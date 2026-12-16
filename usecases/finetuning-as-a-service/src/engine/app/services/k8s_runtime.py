@@ -830,7 +830,7 @@ def _job_manifest(run: _Run, bundle_name: str, spec_cm: str, secret_name: str) -
                              "readOnly": True},
                             {"name": "job-secret", "mountPath": "/etc/ft/secret",
                              "readOnly": True},
-                            {"name": "dshm", "mountPath": "/dev/shm"},
+                            {"name": "dshm", "mountPath": "/dev/shm"},  # nosec B108 - shared-memory emptyDir for PyTorch
                             {"name": "worker", "mountPath": "/opt/ft"},
                         ],
                     }],
