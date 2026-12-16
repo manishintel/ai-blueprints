@@ -220,6 +220,8 @@ finetune_model_store_claim: finetuning-model-store
 finetune_model_store_size: 200Gi
 # Blank: the cluster's default class.
 finetune_model_store_class: ""
+# Blank: ReadWriteMany, or ReadWriteOnce on local-path (see deploy-serving.yml).
+finetune_model_store_access_mode: ""
 
 # This use case's routes on the platform gateway, sign-in included.
 finetune_routes_chart_path: "{{ finetune_plugin_path }}/helm-charts/gateway-routes"

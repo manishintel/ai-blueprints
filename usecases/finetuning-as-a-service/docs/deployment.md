@@ -32,6 +32,7 @@ with the component installs below.
 | Datasets and trained adapters: an S3 user and bucket in the shared object store | one entry in `object_store_consumers` | `global_config.yaml` | not listed |
 | A registry the image builds push to | `kubernetes_registry_enabled: true` (read only when Toolkit Manager creates the cluster), or `finetune_registry` in `finetune-config.cfg` | `global_config.yaml` | off |
 | GPUs in this cluster (local training) | the NVIDIA GPU Operator, installed only with `rack_scale_enabled: true` and NVIDIA GPUs; otherwise train on a separate GPU cluster ([2b](#2b-separate-gpu-cluster)) | `global_config.yaml` | off |
+| Model store for served models, on a multi-node cluster | a `ReadWriteMany` storage class (every deployed model mounts the one store). The deploy picks `ReadWriteMany`, or `ReadWriteOnce` on `local-path`, like the platform's own model store; `finetune_model_store_access_mode` overrides it | `finetune-config.cfg` (`finetune_model_store_class`) | default class |
 | A chat model for Q&A generation | `./model-manager deploy <model>` (or `llm_services_autodeploy_models`) | — | none |
 | The semantic router's embedding model | nothing: the deploy runs `./model-manager deploy bge-base-en` when it is not served (or list it in `llm_services_autodeploy_models`) | `config.inference.yaml` | not deployed |
 | Gated base models | `HF_TOKEN` when running `./model-manager deploy` (Secret `llm-inference/hf-token`) | — | none |

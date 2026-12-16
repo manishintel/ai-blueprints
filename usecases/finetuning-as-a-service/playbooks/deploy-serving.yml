@@ -10,7 +10,40 @@
 # Base models are kept in the model store between deployments.
 ###########################################################################
 
+# Every deployed model mounts this one claim, so on a multi-node cluster it must
+# be ReadWriteMany. Same rule as the platform's own model store: ReadWriteMany,
+# except ReadWriteOnce on local-path (one node). finetune_model_store_access_mode
+# overrides it. An existing claim keeps its mode (it cannot be changed).
+- name: Read the Storage Classes
+  kubernetes.core.k8s_info:
+    api_version: storage.k8s.io/v1
+    kind: StorageClass
+  register: finetune_storage_classes
+
+- name: Choose the Model Store Access Mode
+  set_fact:
+    finetune_model_store_mode: >-
+      {%- set ns = namespace(provisioner='') -%}
+      {%- for sc in finetune_storage_classes.resources | default([]) -%}
+        {%- set annotations = sc.metadata.annotations | default({}) -%}
+        {%- if (finetune_model_store_class and sc.metadata.name == finetune_model_store_class)
+               or (not finetune_model_store_class
+                   and annotations.get('storageclass.kubernetes.io/is-default-class') == 'true') -%}
+          {%- set ns.provisioner = sc.provisioner | default('') -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ finetune_model_store_access_mode
+         or ('ReadWriteOnce' if 'local-path' in ns.provisioner else 'ReadWriteMany') }}
+
+- name: Look for an Existing Model Store
+  kubernetes.core.k8s_info:
+    kind: PersistentVolumeClaim
+    name: "{{ finetune_model_store_claim }}"
+    namespace: "{{ finetune_inference_namespace }}"
+  register: finetune_model_store_existing
+
 - name: Create the Model Store
+  when: finetune_model_store_existing.resources | length == 0
   kubernetes.core.k8s:
     state: present
     definition:
@@ -22,7 +55,7 @@
         labels:
           app.kubernetes.io/part-of: finetuning-as-a-service
       spec: >-
-        {{ {'accessModes': ['ReadWriteOnce'],
+        {{ {'accessModes': [finetune_model_store_mode],
             'resources': {'requests': {'storage': finetune_model_store_size}}}
            | combine({'storageClassName': finetune_model_store_class} if finetune_model_store_class | length > 0 else {}) }}
 

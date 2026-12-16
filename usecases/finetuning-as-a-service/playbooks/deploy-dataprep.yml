@@ -16,6 +16,7 @@
   shell: |
     helm upgrade --install dataprep-redis {{ dataprep_source_path }}/helmcharts/redis-broker \
       --namespace {{ dataprep_namespace }} \
+      --set networkPolicy.ambientMesh={{ (finetune_namespace_labels['istio.io/dataplane-mode'] | default('')) == 'ambient' }} \
       --set persistence.enabled=true \
       --set persistence.storageClass={{ finetune_persistence_storage_class }} \
       --set persistence.size={{ dataprep_redis_storage_size }} \
@@ -223,6 +224,11 @@
       --set image.pullPolicy={{ dataprep_image_pull_policy }} \
       --set service.port={{ dataprep_service_port | int }} \
       --set service.targetPort={{ dataprep_service_port | int }} \
+      --set networkPolicy.ambientMesh={{ (finetune_namespace_labels['istio.io/dataplane-mode'] | default('')) == 'ambient' }} \
+      --set-string networkPolicy.ingress.gateway.name={{ platform_gateway_name | quote }} \
+      --set-string networkPolicy.ingress.gateway.namespace={{ platform_gateway_namespace | quote }} \
+      --set-string networkPolicy.ingress.gateway.controllerNamespace={{ platform_gateway_namespace | quote }} \
+      --set-json 'networkPolicy.ingress.fromNamespaces={{ [finetune_api_namespace, finetune_engine_namespace, finetune_engine_train_namespace] | to_json }}' \
         --set-json env='{{ dataprep_backend_env | to_json }}' \
         --set envFromSecret=data-prep-backend-secret \
         --force \

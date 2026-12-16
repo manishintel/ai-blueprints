@@ -56,3 +56,18 @@ secretEnv:
 - name: DB_PASSWORD
   secretName: postgres-credentials
   secretKey: password
+
+# Who may reach Data Prep (templates/networkpolicy.yaml). Set by
+# playbooks/deploy-dataprep.yml.
+networkPolicy:
+  enabled: true
+  # Istio ambient: also allow ztunnel's HBONE port and the kubelet probe source.
+  ambientMesh: false
+  ingress:
+    # The platform Gateway's Envoy proxies.
+    gateway:
+      name: eg-gateway
+      namespace: envoy-gateway-system
+      controllerNamespace: envoy-gateway-system
+    # The Fine-Tuning API, the engine and the local training namespace.
+    fromNamespaces: []
