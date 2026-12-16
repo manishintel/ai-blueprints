@@ -16,7 +16,8 @@ echo "Registry: $REGISTRY_URL"
 
 
 # Delete old job if exists
-kubectl delete job buildkit-celery-worker -n dataprep --ignore-not-found=true
+export NAMESPACE="${NAMESPACE:-finetuning-build}"
+kubectl delete job buildkit-celery-worker -n "$NAMESPACE" --ignore-not-found=true --wait=true
 
 # Pass proxy settings into the build if set in the environment
 export http_proxy="${http_proxy:-}"
@@ -27,4 +28,4 @@ export no_proxy="${no_proxy:-}"
 envsubst < "$SCRIPT_DIR/buildkit-job.yaml" | kubectl apply -f -
 
 echo "BuildKit job created successfully"
-echo "Monitor with: kubectl logs -f job/buildkit-celery-worker -n dataprep"
+echo "Monitor with: kubectl logs -f job/buildkit-celery-worker -n $NAMESPACE"

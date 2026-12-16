@@ -9,7 +9,7 @@ metadata:
     checkov.io/skip4: CKV_K8S_40=UID 1000 is fixed by the moby/buildkit rootless image
     checkov.io/skip5: CKV2_K8S_6=one-off build Job that needs egress to the image registry and package mirrors
   name: buildkit-celery-worker
-  namespace: dataprep
+  namespace: ${NAMESPACE}
 spec:
   backoffLimit: 0
   template:

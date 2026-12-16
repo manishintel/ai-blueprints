@@ -61,6 +61,8 @@ ANNOTATION_GATEWAY_MODE = "finetuning.intel.com/gateway-mode"
 ANNOTATION_REGISTERED = "finetuning.intel.com/gateway-registered"
 
 ADAPTER_DIR = "/mnt/adapter"
+# /tmp of the init containers: an emptyDir mounted there, not this process's /tmp.
+POD_TMP = "/tmp"  # nosec B108
 STORE_DIR = "/store"
 
 _FETCH_ADAPTER = r'''
@@ -146,6 +148,15 @@ def _env(values: Dict[str, Any]) -> List[Dict[str, str]]:
     return [{"name": str(k), "value": str(v)} for k, v in (values or {}).items()]
 
 
+def _hf_token_env(profile: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """HF_TOKEN from the namespace's token Secret, for gated base models (optional)."""
+    secret = profile.get("hfTokenSecret") or {}
+    if not secret.get("name"):
+        return []
+    return [{"name": "HF_TOKEN", "valueFrom": {"secretKeyRef": {
+        "name": str(secret["name"]), "key": str(secret.get("key") or "token"), "optional": True}}}]
+
+
 def _proxy_env(profile: Dict[str, Any]) -> List[Dict[str, str]]:
     proxy = profile.get("proxy") or {}
     out = []
@@ -200,11 +211,11 @@ def build_manifest(
                 "imagePullPolicy": fetch.get("pullPolicy", "IfNotPresent"),
                 "command": ["python3", "-c", _FETCH_ADAPTER, result_file_id,
                             fetch.get("bucket", "dataprep"), ADAPTER_DIR],
-                "env": [{"name": "HOME", "value": "/tmp"}],
+                "env": [{"name": "HOME", "value": POD_TMP}],
                 "envFrom": [{"secretRef": {"name": fetch.get("credentialsSecret", "minio-internal-creds")}}],
                 "volumeMounts": [
                     {"name": "adapter", "mountPath": ADAPTER_DIR},
-                    {"name": "fetch-tmp", "mountPath": "/tmp"},
+                    {"name": "fetch-tmp", "mountPath": POD_TMP},
                 ],
                 "resources": {"requests": {"cpu": "100m", "memory": "256Mi"},
                               "limits": {"cpu": "1", "memory": "1Gi"}},
@@ -215,16 +226,17 @@ def build_manifest(
                 "image": profile["image"],
                 "command": ["python3", "-c", _FETCH_BASE, ADAPTER_DIR, STORE_DIR, name],
                 "env": [
-                    {"name": "HOME", "value": "/tmp"},
-                    {"name": "HF_HOME", "value": "/tmp/hf"},
+                    {"name": "HOME", "value": POD_TMP},
+                    {"name": "HF_HOME", "value": f"{POD_TMP}/hf"},
                     # The Xet client's buffers alone exceed this container's limit.
                     {"name": "HF_HUB_DISABLE_XET", "value": "1"},
+                    *_hf_token_env(profile),
                     *_proxy_env(profile),
                 ],
                 "volumeMounts": [
                     {"name": "adapter", "mountPath": ADAPTER_DIR, "readOnly": True},
                     {"name": KSERVE_PVC_VOLUME, "mountPath": STORE_DIR},
-                    {"name": "fetch-tmp", "mountPath": "/tmp"},
+                    {"name": "fetch-tmp", "mountPath": POD_TMP},
                 ],
                 "resources": {"requests": {"cpu": "500m", "memory": "512Mi"},
                               "limits": {"cpu": "2", "memory": "4Gi"}},

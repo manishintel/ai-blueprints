@@ -1,6 +1,7 @@
 replicaCount: 1
 image:
-  repository: localhost:5000/data-prep-backend
+  # Set by playbooks/deploy-dataprep.yml (<finetune_registry>/data-prep-backend).
+  repository: registry.kube-system.svc.cluster.local:5000/data-prep-backend
   tag: latest
   pullPolicy: Always
 service:

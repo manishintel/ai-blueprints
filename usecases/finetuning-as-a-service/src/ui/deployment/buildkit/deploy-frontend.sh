@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_CONTEXT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 export BUILD_CONTEXT
 export REGISTRY_URL="${REGISTRY_URL:-registry.kube-system.svc.cluster.local:5000}"
-NS="${NAMESPACE:-finetuning-ui}"
+NS="${NAMESPACE:-finetuning-build}"
 
 echo "Building with context: $BUILD_CONTEXT"
 echo "Registry: $REGISTRY_URL"
@@ -61,7 +61,7 @@ export no_proxy="${no_proxy:-}"
 envsubst < "$SCRIPT_DIR/buildkit-job.yaml" | kubectl apply -f -
 
 echo "BuildKit job created successfully"
-echo "Monitor with: kubectl logs -f job/buildkit-frontend -n ${NAMESPACE:-finetuning-ui}"
+echo "Monitor with: kubectl logs -f job/buildkit-frontend -n ${NAMESPACE:-finetuning-build}"
 
 # Wait for the pod to be *running* before attaching. Attaching while it is still
 # ContainerCreating fails with a BadRequest, and the old loop treated the pod

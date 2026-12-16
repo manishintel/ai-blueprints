@@ -11,7 +11,7 @@ BUILD_CONTEXT="$(cd "$SCRIPT_DIR/.." && pwd)"
 export BUILD_CONTEXT
 export REGISTRY_URL="${REGISTRY_URL:-registry.kube-system.svc.cluster.local:5000}"
 export IMAGE_TAG="${IMAGE_TAG:-latest}"
-export NAMESPACE="${NAMESPACE:-finetuning}"
+export NAMESPACE="${NAMESPACE:-finetuning-build}"
 
 echo "Building with context: $BUILD_CONTEXT"
 echo "Registry: $REGISTRY_URL"
