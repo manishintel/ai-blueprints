@@ -43,6 +43,9 @@ env:
   value: '3600'
 - name: ALLOWED_ORIGINS
   value: http://localhost:3000,http://localhost:8080
+# Optional Secret whose keys are all loaded as env vars (tokens, API keys), so
+# they never appear in the Deployment spec. Set by playbooks/deploy-dataprep.yml.
+envFromSecret: ""
 secretEnv:
 - name: MINIO_ACCESS_KEY
   secretName: minio-credentials

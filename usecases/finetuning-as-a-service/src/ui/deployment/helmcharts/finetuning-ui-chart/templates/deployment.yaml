@@ -40,6 +40,13 @@ spec:
             - name: {{ .name }}
               value: {{ .value | quote }}
             {{- end }}
+          {{- if .Values.app.secretEnv }}
+          # Secret values (NEXTAUTH_SECRET) come from the chart's Secret, so they
+          # are not readable from the Deployment or Pod spec.
+          envFrom:
+            - secretRef:
+                name: {{ include "finetuning-ui.fullname" . }}-secret
+          {{- end }}
 
           ports:
             - name: http

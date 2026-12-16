@@ -126,6 +126,30 @@
   run_once: true
   no_log: true
 
+# Keys and tokens for the backend only. The chart loads this Secret with envFrom,
+# so none of these values appear in the Deployment or Pod spec.
+- name: Create Data Prep Backend Secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: data-prep-backend-secret
+        namespace: "{{ dataprep_namespace }}"
+      type: Opaque
+      stringData:
+        LLM_API_KEY: "{{ dataprep_llm_api_key }}"
+        LANGFUSE_SECRET_KEY: "{{ langfuse_secret_key | default('') }}"
+        # "publicKey:secretKey" pairs, see the comments on the env list below.
+        LANGFUSE_PROJECT_KEYS: "{{ langfuse_project_keys | default('') }}"
+        LANGFUSE_ORG_KEYS: "{{ langfuse_org_keys | default('') }}"
+        LITELLM_MASTER_KEY: "{{ litellm_master_key | default('') }}"
+        # Verifies the per-job token training pods present on the files routes.
+        FILES_JOB_TOKEN_SECRET: "{{ files_job_token_secret }}"
+  run_once: true
+  no_log: true
+
 - name: Build Data Prep Helm env overrides
   set_fact:
     dataprep_backend_env:
@@ -154,23 +178,23 @@
       - { name: "CELERY_RESULT_BACKEND", value: "redis://dataprep-redis-redis.{{ dataprep_namespace }}.svc.cluster.local:{{ dataprep_redis_port }}/0" }
       - { name: "LLM_API_BASE", value: "{{ genai_gateway_url }}/v1" }
       - { name: "LLM_MODEL_ID", value: "{{ dataprep_llm_model_name }}" }
-      - { name: "LLM_API_KEY", value: "{{ dataprep_llm_api_key }}" }
+      # LLM_API_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_PROJECT_KEYS, LANGFUSE_ORG_KEYS,
+      # LITELLM_MASTER_KEY and FILES_JOB_TOKEN_SECRET come from
+      # data-prep-backend-secret (envFromSecret), not from this list.
       - { name: "LANGFUSE_URL", value: "{{ langfuse_url }}" }
       # Default project for the trace import page. Langfuse API keys are
-      # project-scoped, so this pair also decides which project it opens on.
+      # project-scoped, so this key (with LANGFUSE_SECRET_KEY) also decides which
+      # project it opens on.
       - { name: "LANGFUSE_PUBLIC_KEY", value: "{{ langfuse_public_key | default('') }}" }
-      - { name: "LANGFUSE_SECRET_KEY", value: "{{ langfuse_secret_key | default('') }}" }
-      # Extra projects for the import page's project dropdown, as
-      # "publicKey:secretKey" pairs separated by commas. Each project's id and
-      # name are read back from Langfuse, so only keys go here.
-      - { name: "LANGFUSE_PROJECT_KEYS", value: "{{ langfuse_project_keys | default('') }}" }
-      # Organization-scoped key pairs, same "publicKey:secretKey" form, one per
+      # LANGFUSE_PROJECT_KEYS: extra projects for the import page's project
+      # dropdown, as "publicKey:secretKey" pairs separated by commas. Each
+      # project's id and name are read back from Langfuse, so only keys go there.
+      # LANGFUSE_ORG_KEYS: organization-scoped key pairs, same form, one per
       # organization. These are what make the dropdown reflect Langfuse itself: a
       # project key only ever sees its own project, so without an organization key
       # a project created after deployment never appears. Create one in Langfuse
       # under Organization settings -> API Keys (the org key cannot read traces,
       # only list projects and manage their keys).
-      - { name: "LANGFUSE_ORG_KEYS", value: "{{ langfuse_org_keys | default('') }}" }
       # Whether a project discovered through an organization key gets a project
       # key minted for it on first import — without this it is listed but not
       # readable, and each new project needs a config change plus a redeploy.
@@ -185,9 +209,6 @@
       # models. Without the master key the filter degrades to "models seen in
       # traces" instead of failing.
       - { name: "GENAI_GATEWAY_URL", value: "{{ genai_gateway_url }}" }
-      - { name: "LITELLM_MASTER_KEY", value: "{{ litellm_master_key | default('') }}" }
-      # Verifies the per-job token training pods present on the files routes.
-      - { name: "FILES_JOB_TOKEN_SECRET", value: "{{ files_job_token_secret }}" }
       - { name: "ALLOWED_ORIGINS", value: "https://{{ finetune_host }}" }
   run_once: true
   no_log: true
@@ -203,6 +224,7 @@
       --set service.port={{ dataprep_service_port | int }} \
       --set service.targetPort={{ dataprep_service_port | int }} \
         --set-json env='{{ dataprep_backend_env | to_json }}' \
+        --set envFromSecret=data-prep-backend-secret \
         --force \
       --wait --timeout 10m
   run_once: true

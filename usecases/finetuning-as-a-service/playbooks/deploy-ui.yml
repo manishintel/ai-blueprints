@@ -76,8 +76,11 @@
       - { name: "NEXT_TELEMETRY_DISABLED", value: "1" }
       - { name: "NEXT_PUBLIC_BASE_PATH", value: "{{ finetune_ui_base_path }}" }
       - { name: "NEXTAUTH_URL", value: "{{ 'https://' + finetune_host + finetune_ui_base_path + '/api/auth' }}" }
-      - { name: "NEXTAUTH_SECRET", value: "{{ finetune_nextauth_secret }}" }
+    # Goes into the chart's Secret (app.secretEnv), not the Deployment spec.
+    finetune_ui_secret_env:
+      NEXTAUTH_SECRET: "{{ finetune_nextauth_secret }}"
   run_once: true
+  no_log: true
 
 # The session comes from the user the platform gateway signed in (header
 # X-Forwarded-User), and the passwordless username prompt is not registered.
@@ -103,8 +106,10 @@
       --set resources.limits.memory={{ finetune_ui_memory_limit }} \
       --set-string basePath={{ finetune_ui_base_path | quote }} \
       --set-json app.env='{{ finetune_ui_env | to_json }}' \
+      --set-json app.secretEnv='{{ finetune_ui_secret_env | to_json }}' \
       --force --wait --timeout 5m
   register: finetune_ui_helm_result
+  no_log: true
   failed_when:
     - finetune_ui_helm_result.rc != 0
     - "'already exists' not in finetune_ui_helm_result.stderr"

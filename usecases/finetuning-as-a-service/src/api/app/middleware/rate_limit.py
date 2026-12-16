@@ -18,7 +18,8 @@ settings = get_settings()
 # Rate limiter instance with configurable default
 limiter = Limiter(
     key_func=get_remote_address,
-    default_limits=[f"{settings.rate_limit.default}/minute"]
+    default_limits=[f"{settings.rate_limit.default}/minute"],
+    enabled=settings.rate_limit.enabled,
 )
 
 
