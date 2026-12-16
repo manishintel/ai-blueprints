@@ -1704,6 +1704,7 @@ async def execute_finetuning(
     watcher: Optional[asyncio.Task] = None
     relay: Optional[asyncio.Task] = None
     create_job: Optional[asyncio.Future] = None
+    create_objects: Optional[asyncio.Future] = None
     created_objects = False
     # True from the moment the Job exists until it has concluded. Anything that
     # leaves this function in between (cancel, a pod that cannot start, a
@@ -1715,8 +1716,13 @@ async def execute_finetuning(
         bundle = await asyncio.to_thread(_ensure_worker_bundle)
         spec = _spec_payload(run, model_name, input_file_id, username, params)
 
-        await asyncio.to_thread(_create_job_objects, run, spec, bearer_token)
+        # Same lifecycle as the Job below: mark before creating (a cancel or a
+        # half-done create must still clean up), shield, and settle in finally.
+        create_objects = asyncio.ensure_future(asyncio.to_thread(
+            _create_job_objects, run, spec, bearer_token
+        ))
         created_objects = True
+        await asyncio.shield(create_objects)
 
         manifest = _job_manifest(run, bundle, run.name, run.name)
         # Cancelling the await does not stop the client thread, so the Job can
@@ -1816,7 +1822,13 @@ async def execute_finetuning(
 
         if created_objects:
             # The Secret holds the caller's Files API key; it must not outlive
-            # the run, whatever the outcome.
+            # the run, whatever the outcome. Let an in-flight create finish
+            # first, so the delete cannot run before the objects exist; a 404
+            # for one that was never created is ignored.
+            if create_objects is not None:
+                await asyncio.wait({create_objects})
+                if not create_objects.cancelled():
+                    create_objects.exception()
             await asyncio.to_thread(_delete_job_objects, run)
         gpu_pool.release(slot, job_id)
 

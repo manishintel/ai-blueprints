@@ -3,7 +3,7 @@
 
 import logging
 
-from fastapi import APIRouter, File, UploadFile, HTTPException, Depends, Request
+from fastapi import APIRouter, File, Form, UploadFile, HTTPException, Depends, Request
 from typing import Optional
 
 from core.schemas import FileObject, DeleteResponse
@@ -37,7 +37,7 @@ async def validate_file_type(file: UploadFile = File(...)):
 async def upload_file(
     request: Request,
     file: UploadFile = Depends(validate_file_type),
-    purpose: str = "finetuning",
+    purpose: str = Form("finetuning"),
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db)
 ):

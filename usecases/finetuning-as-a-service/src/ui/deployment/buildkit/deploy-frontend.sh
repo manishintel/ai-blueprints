@@ -8,7 +8,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_CONTEXT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 export BUILD_CONTEXT
 export REGISTRY_URL="${REGISTRY_URL:-registry.kube-system.svc.cluster.local:5000}"
-NS="${NAMESPACE:-finetuning-build}"
+export NAMESPACE="${NAMESPACE:-finetuning-build}"
+NS="$NAMESPACE"
 
 echo "Building with context: $BUILD_CONTEXT"
 echo "Registry: $REGISTRY_URL"
