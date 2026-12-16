@@ -1703,6 +1703,7 @@ async def execute_finetuning(
 
     watcher: Optional[asyncio.Task] = None
     relay: Optional[asyncio.Task] = None
+    create_job: Optional[asyncio.Future] = None
     created_objects = False
     # True from the moment the Job exists until it has concluded. Anything that
     # leaves this function in between (cancel, a pod that cannot start, a
@@ -1718,10 +1719,15 @@ async def execute_finetuning(
         created_objects = True
 
         manifest = _job_manifest(run, bundle, run.name, run.name)
-        await asyncio.to_thread(
+        # Cancelling the await does not stop the client thread, so the Job can
+        # still appear after a cancel. Mark it live before awaiting and shield the
+        # call; the finally lets the create settle, then deletes the Job (a 404
+        # there is ignored if the create never went through).
+        create_job = asyncio.ensure_future(asyncio.to_thread(
             _batch().create_namespaced_job, settings.TRAIN_NAMESPACE, manifest
-        )
+        ))
         job_live = True
+        await asyncio.shield(create_job)
         logger.info(
             f"Job {job_id} - created Job {settings.TRAIN_NAMESPACE}/{run.name} "
             f"on slot {slot} (image {settings.TRAIN_IMAGE})"
@@ -1791,6 +1797,13 @@ async def execute_finetuning(
                 task.cancel()
 
         if job_live:
+            if create_job is not None:
+                # Wait for an in-flight create to finish so the delete below
+                # cannot run before the Job exists. Its error, if any, was
+                # already raised from the shielded await.
+                await asyncio.wait({create_job})
+                if not create_job.cancelled():
+                    create_job.exception()
             # Delete before dropping the tracking entry, so the Job is not left
             # running where terminate_job() can no longer find it.
             await asyncio.to_thread(_delete_k8s_job, run.name, True)
