@@ -89,7 +89,7 @@ def process_file_with_docling(
             }
 
         # Save downloaded file to temp directory with ORIGINAL filename
-        input_file_path = Path(temp_dir) / original_filename
+        input_file_path = Path(temp_dir) / Path(original_filename).name
         with open(input_file_path, 'wb') as f:
             f.write(file_stream.read())
         file_stream.close()
@@ -132,7 +132,7 @@ def process_file_with_docling(
 
         # Generate markdown file ID
         filename_without_ext = Path(original_filename).stem
-        markdown_file_id = f"{filename_without_ext}_markdown"
+        markdown_file_id = f"{file_id}_markdown"  # unique per source file
         markdown_object_name = f"{user_id}/processed/{markdown_file_id}.md"
 
         # Upload markdown to MinIO or S3
@@ -159,7 +159,7 @@ def process_file_with_docling(
                 "object": "file",
                 "bytes": len(markdown_bytes),
                 "created_at": int(datetime.now().timestamp()),
-                "filename": f"{markdown_file_id}.md",
+                "filename": f"{filename_without_ext}_markdown.md",
                 "purpose": "intermediate_processing",
                 "status": "processed",
                 "status_details": None,

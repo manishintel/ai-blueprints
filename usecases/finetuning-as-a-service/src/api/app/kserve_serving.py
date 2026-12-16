@@ -73,7 +73,8 @@ file_id, bucket, dest = sys.argv[1:4]
 work = "/tmp/unpack"
 client = Minio(f"{os.environ['MINIO_HOST']}:{os.environ['MINIO_PORT']}",
                access_key=os.environ["MINIO_ACCESS_KEY"],
-               secret_key=os.environ["MINIO_SECRET_KEY"], secure=False)
+               secret_key=os.environ["MINIO_SECRET_KEY"],
+               secure=os.environ.get("MINIO_SECURE", "false") == "true", cert_check=False)
 # Results are stored as "<user>/<file id>", so the key is found by its name.
 keys = sorted(o.object_name for o in client.list_objects(bucket, recursive=True)
               if os.path.basename(o.object_name).startswith(file_id))

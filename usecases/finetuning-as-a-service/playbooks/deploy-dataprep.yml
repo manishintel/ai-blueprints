@@ -57,6 +57,7 @@
         MINIO_PORT: "{{ finetune_s3.port }}"
         MINIO_ACCESS_KEY: "{{ finetune_s3.access_key }}"
         MINIO_SECRET_KEY: "{{ finetune_s3.secret_key }}"
+        MINIO_SECURE: "{{ finetune_s3.secure }}"
   run_once: true
   no_log: true
 

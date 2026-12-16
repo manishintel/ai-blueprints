@@ -200,11 +200,11 @@ async def get_presigned_url(
             raise HTTPException(status_code=404, detail="File not found")
 
         # Check if file exists in MinIO
-        if not file_handler.file_exists(file_id):
+        if not file_handler.file_exists(file_id, user_id=user_id):
             raise HTTPException(status_code=404, detail="File not found in storage")
 
         # Generate presigned URL
-        presigned_url = file_handler.get_presigned_url(file_id, method="GET", expires_seconds=expires)
+        presigned_url = file_handler.get_presigned_url(file_id, user_id=user_id, method="GET", expires_seconds=expires)
 
         if not presigned_url:
             raise HTTPException(status_code=500, detail="Failed to generate presigned URL")
