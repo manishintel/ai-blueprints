@@ -1704,6 +1704,10 @@ async def execute_finetuning(
     watcher: Optional[asyncio.Task] = None
     relay: Optional[asyncio.Task] = None
     created_objects = False
+    # True from the moment the Job exists until it has concluded. Anything that
+    # leaves this function in between (cancel, a pod that cannot start, a
+    # pending timeout) must delete the Job, or it keeps holding a GPU.
+    job_live = False
     start = time.time()
 
     try:
@@ -1717,6 +1721,7 @@ async def execute_finetuning(
         await asyncio.to_thread(
             _batch().create_namespaced_job, settings.TRAIN_NAMESPACE, manifest
         )
+        job_live = True
         logger.info(
             f"Job {job_id} - created Job {settings.TRAIN_NAMESPACE}/{run.name} "
             f"on slot {slot} (image {settings.TRAIN_IMAGE})"
@@ -1734,12 +1739,8 @@ async def execute_finetuning(
         result_sink: Dict = {}
         relay = asyncio.create_task(_relay_output(run, progress_callback, result_sink))
 
-        try:
-            succeeded, reason = await _await_job(run)
-        except asyncio.CancelledError:
-            # The router cancels this task when a job is deleted.
-            _delete_k8s_job(run.name, quiet=True)
-            raise
+        succeeded, reason = await _await_job(run)
+        job_live = False
 
         # Let the relay drain what is left of the stream before reading results.
         try:
@@ -1788,6 +1789,11 @@ async def execute_finetuning(
         for task in (watcher, relay):
             if task is not None and not task.done():
                 task.cancel()
+
+        if job_live:
+            # Delete before dropping the tracking entry, so the Job is not left
+            # running where terminate_job() can no longer find it.
+            await asyncio.to_thread(_delete_k8s_job, run.name, True)
         _RUNS.pop(job_id, None)
 
         # Settle the log before anything else: the relay has stopped, so this

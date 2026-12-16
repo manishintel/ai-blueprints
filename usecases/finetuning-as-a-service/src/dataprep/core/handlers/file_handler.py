@@ -1,6 +1,7 @@
 # Copyright (C) 2024-2026 Intel Corporation
 # SPDX-License-Identifier: Apache-2.0
 
+import asyncio
 import uuid
 from datetime import datetime
 from fastapi import UploadFile
@@ -43,7 +44,10 @@ class FileHandler:
         file_stream.seek(0)
 
         object_name = f"{user_id}/{file_id}"
-        success = self.storage.upload_file(
+        # The MinIO client is synchronous; run it in a worker thread so a
+        # multi-GB upload does not block every other request on the event loop.
+        success = await asyncio.to_thread(
+            self.storage.upload_file,
             file_id=object_name,
             file_data=file_stream,
             file_size=file_size,
