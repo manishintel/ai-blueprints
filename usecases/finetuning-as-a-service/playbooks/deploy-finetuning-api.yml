@@ -26,7 +26,7 @@
 # tasks/shared-postgres.yml.
 
 # Before the API starts, so its background reconciler never meets an empty
-# database. The schema (app/sql/init-db.sql) is loaded once, into an empty database, by a
+# database. The schema (app/sql/init-db.sql) is idempotent and applied on every run, by a
 # short-lived psql client in the API's namespace: the shared PostgreSQL is the
 # platform's, so nothing is run in its pods. The password and the SQL go in on
 # stdin, so neither appears in the pod spec.
@@ -59,12 +59,14 @@
               - |
                 read -r PGPASSWORD; export PGPASSWORD
                 n=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema()")
+                # The script is idempotent (IF NOT EXISTS, ADD COLUMN IF NOT
+                # EXISTS, ON CONFLICT), so it runs on upgrades too and adds
+                # columns that older schemas lack.
+                psql -v ON_ERROR_STOP=1 -q -f -
                 if [ "$n" = 0 ]; then
-                  psql -v ON_ERROR_STOP=1 -q -f -
                   echo "schema initialized"
                 else
-                  cat >/dev/null
-                  echo "already initialized ($n tables)"
+                  echo "schema upgraded ($n tables before)"
                 fi
             securityContext:
               allowPrivilegeEscalation: false
