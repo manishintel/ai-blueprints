@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copyright (C) 2025-2026 Intel Corporation
 # SPDX-License-Identifier: Apache-2.0
+# deploy-modes: kubernetes
 #
 # deploy.sh — FineTuning-as-a-Service, on top of a platform installed by
 # Toolkit Manager (Intel® Inference Toolkit: Keycloak, LiteLLM and Langfuse).
