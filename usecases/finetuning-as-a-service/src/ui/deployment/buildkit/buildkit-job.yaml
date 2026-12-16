@@ -83,13 +83,15 @@ spec:
             appArmorProfile:
               type: Unconfined
             readOnlyRootFilesystem: true
+          # next build renders pages with up to 16 workers on a large node; at
+          # 2Gi the build was OOM-killed while "Generating static pages".
           resources:
             requests:
               cpu: "500m"
-              memory: "512Mi"
+              memory: "2Gi"
             limits:
               cpu: "2000m"
-              memory: "2Gi"
+              memory: "6Gi"
           volumeMounts:
             - name: build-context
               mountPath: /workspace
