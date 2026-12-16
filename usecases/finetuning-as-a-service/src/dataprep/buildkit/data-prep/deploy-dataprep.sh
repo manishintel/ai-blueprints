@@ -27,6 +27,7 @@ export no_proxy="${no_proxy:-}"
 
 # Apply the job with substituted values using envsubst
 envsubst < "$SCRIPT_DIR/buildkit-job.yaml" | kubectl apply -f -
+"$SCRIPT_DIR/../../../../scripts/buildkit-send-context.sh" "${NAMESPACE}" buildkit-data-prep-backend "$BUILD_CONTEXT"
 
 echo "BuildKit job created successfully"
 echo "Monitor with: kubectl logs -f job/buildkit-data-prep-backend -n $NAMESPACE"

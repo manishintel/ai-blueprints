@@ -43,8 +43,9 @@
 
 # The image builds run in a namespace of their own. Rootless BuildKit needs what
 # Pod Security "restricted" (and even "baseline") forbids: Unconfined seccomp and
-# AppArmor for its user namespace, privilege escalation for newuidmap, and the
-# build context from a hostPath. The application namespaces stay restricted
+# AppArmor for its user namespace, and privilege escalation for newuidmap. (The
+# build context is streamed into each pod by scripts/buildkit-send-context.sh,
+# so the pod may run on any node.) The application namespaces stay restricted
 # (Toolkit Manager labels them so when it creates their databases); only these
 # short-lived build Jobs run here.
 - name: Ensure the Image Build Namespace Exists

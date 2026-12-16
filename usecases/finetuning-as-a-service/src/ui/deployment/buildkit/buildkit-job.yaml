@@ -51,8 +51,16 @@ spec:
               value: "$NEXT_TELEMETRY_DISABLED"
             - name: NEXT_PUBLIC_BASE_PATH
               value: "$NEXT_PUBLIC_BASE_PATH"
+          # The build context is streamed in by scripts/buildkit-send-context.sh
+          # (no hostPath, so the pod may run on any node); wait for it, then build.
           command:
-            - buildctl-daemonless.sh
+            - sh
+            - -c
+            - >-
+              timeout 600 sh -c "until [ -f /workspace/.ready ]; do sleep 1; done"
+              || { echo "no build context after 600 s" >&2; exit 1; };
+              exec buildctl-daemonless.sh "$@"
+            - buildkit-build
           args:
             - build
             - "--frontend=dockerfile.v0"
@@ -95,7 +103,6 @@ spec:
           volumeMounts:
             - name: build-context
               mountPath: /workspace
-              readOnly: true
             - name: buildkit-tmp
               mountPath: /tmp
             # The root FS is read-only, so BuildKit's state, rootlesskit's temp
@@ -110,9 +117,8 @@ spec:
               mountPath: /run/user/1000
       volumes:
         - name: build-context
-          hostPath:
-            path: $BUILD_CONTEXT
-            type: Directory
+          emptyDir:
+            sizeLimit: 4Gi
         - name: buildkit-tmp
           emptyDir: {}
         - name: buildkitd

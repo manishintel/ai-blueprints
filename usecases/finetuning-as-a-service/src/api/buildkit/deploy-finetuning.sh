@@ -46,6 +46,7 @@ export http_proxy="${http_proxy:-}"
 export https_proxy="${https_proxy:-}"
 export no_proxy="${no_proxy:-}"
 envsubst < "$SCRIPT_DIR/buildkit-job.yaml" | kubectl apply -f -
+"$SCRIPT_DIR/../../../scripts/buildkit-send-context.sh" "${NAMESPACE}" buildkit-finetuning-service "$BUILD_CONTEXT"
 
 echo ""
 echo "BuildKit job created successfully"
