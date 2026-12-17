@@ -580,6 +580,12 @@ class GpuSlotPool:
             logger.info(f"Job {job_id} waiting for a free GPU slot")
             try:
                 await waiter
+            except asyncio.CancelledError:
+                # Woken by release() but cancelled before resuming: the slot is
+                # still free, so hand the wake-up on rather than lose it.
+                if waiter.done() and not waiter.cancelled() and self._free:
+                    self._wake_next_waiter()
+                raise
             finally:
                 if waiter in self._waiters:
                     self._waiters.remove(waiter)
