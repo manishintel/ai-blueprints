@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import concurrent.futures
 import json
 import logging
 import os
@@ -1174,9 +1175,16 @@ async def _wait_for_pod(run: _Run, progress_callback=None) -> k8s.V1Pod:
         await asyncio.sleep(3)
 
 
-def _read_log_lines(pod_name: str, since_seconds: Optional[int], sink) -> None:
+def _read_log_lines(
+    pod_name: str,
+    since_seconds: Optional[int],
+    sink,
+    stop: Optional[threading.Event] = None,
+) -> None:
     """
     Stream one pod log connection, calling *sink* per line. Blocking.
+
+    Returns early, between chunks, once *stop* is set.
 
     Reads raw chunks and splits them, rather than trusting the client to hand
     back whole lines: the trainer's output contains very long progress-bar lines
@@ -1195,6 +1203,8 @@ def _read_log_lines(pod_name: str, since_seconds: Optional[int], sink) -> None:
     buffer = b""
     try:
         for chunk in response.stream(amt=65536, decode_content=False):
+            if stop is not None and stop.is_set():
+                return
             buffer += chunk
             while b"\n" in buffer:
                 raw, _, buffer = buffer.partition(b"\n")
@@ -1231,27 +1241,45 @@ async def _relay_output(
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue = asyncio.Queue(maxsize=2048)
     _DONE = object()
+    # Set when the consumer below exits (done, error or cancelled), so the
+    # reader thread stops instead of blocking forever on a full queue.
+    stop = threading.Event()
+
+    class _Stopped(Exception):
+        pass
+
+    def deliver(item) -> None:
+        future = asyncio.run_coroutine_threadsafe(queue.put(item), loop)
+        while True:
+            try:
+                future.result(timeout=1)
+                return
+            except concurrent.futures.TimeoutError:
+                if stop.is_set():
+                    future.cancel()
+                    raise _Stopped()
 
     def pump() -> None:
         since: Optional[int] = None
-        while True:
-            try:
-                _read_log_lines(
-                    run.pod_name, since,
-                    lambda line: asyncio.run_coroutine_threadsafe(
-                        queue.put(line), loop
-                    ).result(),
-                )
-                break  # stream closed cleanly: the container has exited
-            except Exception as exc:
-                if not _RUNS.get(run.job_id):
-                    break  # the run is being torn down
-                logger.info(
-                    f"Job {run.job_id} - log stream interrupted ({exc}); reconnecting"
-                )
-                since = 5
-                time.sleep(2)
-        asyncio.run_coroutine_threadsafe(queue.put(_DONE), loop).result()
+        try:
+            while not stop.is_set():
+                try:
+                    _read_log_lines(run.pod_name, since, deliver, stop)
+                    break  # stream closed cleanly: the container has exited
+                except _Stopped:
+                    return
+                except Exception as exc:
+                    if stop.is_set() or not _RUNS.get(run.job_id):
+                        break  # the run is being torn down
+                    logger.info(
+                        f"Job {run.job_id} - log stream interrupted ({exc}); reconnecting"
+                    )
+                    since = 5
+                    stop.wait(2)
+            if not stop.is_set():
+                deliver(_DONE)
+        except _Stopped:
+            return
 
     pump_task = asyncio.create_task(asyncio.to_thread(pump))
 
@@ -1285,7 +1313,11 @@ async def _relay_output(
             elif "Traceback (most recent call last)" in line or line.startswith("ERROR"):
                 logger.error(f"Job {run.job_id} - {line}")
     finally:
-        pump_task.cancel()
+        stop.set()
+        # A thread waiting on the full queue exits within a second. One waiting
+        # in a network read exits at its next chunk or read timeout; don't hold
+        # the caller for that.
+        await asyncio.wait({pump_task}, timeout=5)
 
 
 def _read_result(run: _Run) -> Optional[Dict]:
