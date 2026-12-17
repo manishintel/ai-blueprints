@@ -135,7 +135,10 @@ class GatewayClient:
         user, not just this route. So this is checked before any restart.
         """
         await self._request(
-            "POST", "/v1/embeddings", {"model": model_name, "input": ["routing check"]}, timeout=30
+            "POST",
+            "/v1/embeddings",
+            {"model": model_name, "input": ["routing check"], "encoding_format": "float"},
+            timeout=30,
         )
 
     async def delete_model(self, model_id: str) -> None:

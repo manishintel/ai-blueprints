@@ -512,7 +512,7 @@ async def create_fine_tuning_job(
             "suffix": job_request.suffix
         }
 
-    except (InvalidRequestError, ResourceNotFoundError):
+    except (HTTPException, InvalidRequestError, ResourceNotFoundError):
         raise
     except Exception as e:
         logger.error(f"Job creation failed: {e}", exc_info=True)

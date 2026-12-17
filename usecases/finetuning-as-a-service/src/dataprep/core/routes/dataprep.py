@@ -205,15 +205,8 @@ async def get_prepare_data_status(
     if meta.get("cancelled_at"):
         status, error = CANCELLED, "Cancelled by the user"
 
-    # If the parent task delegated to a chord, expose the chord's ID to the caller
-    if (
-        task_result.ready()
-        and task_result.successful()
-        and isinstance(task_result.result, dict)
-        and "chord_id" in task_result.result
-    ):
-        job_id = task_result.result["chord_id"]
-
+    # job_id stays the submission ID: ownership metadata is stored under it, so
+    # it is the only ID that can be polled or cancelled.
     return {
         "job_id": job_id,
         "status": status,
